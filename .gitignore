@@ -74,6 +74,9 @@ docs/_build/
 # Project documentation
 docs/
 
+# Tests
+tests/
+
 # PyBuilder
 .pybuilder/
 target/
