@@ -1,1 +1,5 @@
 # Dependencies for chat system
+
+# Testing framework
+pytest
+pytest-timeout
