@@ -17,9 +17,9 @@ class Connection:
         Args:
             sock: The connected socket
         """
-        self.sock = sock
-        self.file = sock.makefile(mode="r", encoding="utf-8")
-        self._closed = False
+        self.sock = sock # the connected socket
+        self.file = sock.makefile(mode="r", encoding="utf-8") # buffer for reuse
+        self._closed = False # flag to manage buffer
 
 
     def send(self, message: Dict[str, Any]) -> None:
@@ -65,11 +65,11 @@ class Connection:
 
 
     def close(self):
-        """Closes the connection."""
+        """Closes the file buffer."""
         if not self._closed: # Updated closed variable
             self._closed = True
             try:
-                self.file.close() # close file object and socket
+                self.file.close() # close file
             except Exception:
                 pass # errors don't matter during close
 
