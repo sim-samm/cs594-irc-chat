@@ -64,7 +64,7 @@ class Connection:
         return json.loads(message_string.strip())
 
 
-    def close(self):
+    def close(self) -> None:
         """Closes the file buffer."""
         if not self._closed: # Updated closed variable
             self._closed = True
