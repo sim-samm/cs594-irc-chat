@@ -4,7 +4,13 @@ import logging
 import time
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.validation import validate_hello_message, validate_room_name, validate_message_content, validate_message_format
+from protocol.validation import (
+    validate_hello_message, 
+    validate_room_name,
+    validate_message_content,
+    validate_message_format,
+    validate_leave_message
+)
 from protocol.messages import (
     protocol_error, 
     name_taken_error, 
@@ -16,7 +22,8 @@ from protocol.messages import (
     user_left_message,
     invalid_message_error,
     not_in_room_error,
-    room_message
+    room_message,
+    left_message
 )
 
 logger = logging.getLogger(__name__)
@@ -183,6 +190,8 @@ class Server:
             self._handle_list_rooms(conn)
         elif msg_type == "send":
             self._relay_message(conn, message, username)
+        elif msg_type == "leave":
+            self._handle_leave_room(conn, message, username)
         else:
             try:
                 conn.send(protocol_error(f"unknown message type: {msg_type}"))
@@ -230,8 +239,9 @@ class Server:
             logger.error(f"Failed to send joined message: {e}")
         
         self._broadcast_to_room(room, user_joined_message(room, username, users_copy))
-    
-    def _broadcast_to_room(self, room: str, message: dict) -> None:
+
+
+    def _broadcast_to_room(self, room: str, message: dict, exclude: Optional[str] = None) -> None:
         """
         Broadcast a message to all clients in a room
         
@@ -245,6 +255,8 @@ class Server:
             members = list(self.rooms[room])
         
         for member in members:
+            if exclude and member == exclude:
+                continue # skip excluded member
             try:
                 with self._registry_lock:
                     if member in self.clients:
@@ -277,7 +289,6 @@ class Server:
             logger.error(f"Failed to send list_rooms response: {e}")
 
     
-
     def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
         """
         Relay a message from a client in a room to all clients in the room (including the sender)
@@ -312,7 +323,52 @@ class Server:
         relay_msg = room_message(room, username, message_content, timestamp)
         logger.debug(f"Relaying message from {username} to room {room}: {relay_msg}")
         self._broadcast_to_room(room, relay_msg)
-    
+
+
+    def _handle_leave_room(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Handle a leave room message from a client
+        
+        Args:
+            conn: The client connection
+            message: The leave room message
+            username: The client username
+        """
+
+        if not validate_leave_message(message, conn):
+            return
+        
+        room = message["room"]
+        
+        # Check if client is in room
+        with self._room_lock:
+            if room not in self.rooms or username not in self.rooms[room]:
+                try:
+                    conn.send(not_in_room_error(room))
+                except Exception:
+                    pass # ignore errors on send
+                return
+        
+            # Remove client from room
+            self.rooms[room].remove(username)
+            remaining_users = sorted(list(self.rooms[room])) # for message payload
+
+            # Clean up empty rooms
+            room_is_empty = len(remaining_users) == 0
+            if room_is_empty:
+                self.rooms.pop(room)
+
+        # Send left message
+        try:
+            conn.send(left_message(room))
+        except Exception as e:
+            logger.error(f"Failed to send left message: {e}")
+
+        # Broadcast user left message to remaining users in room
+        if not room_is_empty:
+            self._broadcast_to_room(room, user_left_message(room, username, remaining_users), exclude=username)
+
+
     def _remove_client_from_rooms(self, username: str) -> None:
         """
         Remove a client from all rooms they are in
