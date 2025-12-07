@@ -25,7 +25,8 @@ from protocol.messages import (
     invalid_message_error,
     not_in_room_error,
     room_message,
-    left_message
+    left_message,
+    goodbye_message
 )
 
 logger = logging.getLogger(__name__)
@@ -156,7 +157,10 @@ class Server:
                             self._process_message(conn, message, username)
                             
                     except ConnectionError: # client disconnected
-                        logger.info(f"Client {client_addr} disconnected")
+                        if "graceful disconnect" in str(e):
+                            logger.info(f"Client {username} requested graceful disconnect")
+                        else:
+                            logger.info(f"Client {username} disconnected")
                         break
 
         except Exception as e:
@@ -196,6 +200,8 @@ class Server:
             self._relay_message(conn, message, username)
         elif msg_type == "leave":
             self._handle_leave_room(conn, message, username)
+        elif msg_type == "quit":
+            self._handle_quit(conn, username)
         else:
             try:
                 conn.send(protocol_error(f"unknown message type: {msg_type}"))
@@ -412,6 +418,35 @@ class Server:
         
         for room, remaining_members in rooms_affected:
             self._broadcast_to_room(room, user_left_message(room, username, remaining_members))
+
+
+    def _handle_quit(self, conn: Connection, username: str) -> None:
+        """
+        Handle a quit message from a client
+        
+        Args:
+            conn: The client connection
+            username: The client username
+        """
+        # Send goodbye message
+        try:
+            conn.send(goodbye_message())
+        except Exception:
+            logger.error(f"Failed to send goodbye message: {e}")
+        
+        # Remove client from registry and rooms
+        with self._registry_lock:
+            self.clients.pop(username, None)
+            self._remove_client_from_rooms(username)
+        
+        # Close connection
+        try:
+            conn.close()
+        except Exception:
+            pass # ignore errors on close
+
+        # Raise connection error to break out of client thread
+        raise ConnectionError("Client requested graceful disconnect")
 
 
     def stop(self) -> None:
