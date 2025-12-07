@@ -143,7 +143,7 @@ def validate_message_format(message: dict, conn: Connection) -> bool:
     Returns:
         True if message format is valid, False otherwise
     """
-    # Check if room is provided]
+    # Check if room is provided
     if "room" not in message:
         try:
             conn.send(protocol_error("missing 'room' field in send message"))

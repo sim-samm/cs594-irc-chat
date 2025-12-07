@@ -14,7 +14,6 @@ from protocol.messages import (
     user_joined_message,
     list_rooms_message,
     user_left_message,
-    notification_message,
     invalid_message_error,
     not_in_room_error,
     room_message
@@ -241,6 +240,10 @@ class Server:
             room: The room name
             message: The message to broadcast
         """
+        # Skip broadcasts if server is shutting down (prevents Broken pipe errors during teardown)
+        if not self.running:
+            return
+        
         with self._room_lock:
             if room not in self.rooms:
                 return
@@ -252,8 +255,13 @@ class Server:
                     if member in self.clients:
                         member_conn = self.clients[member]
                         member_conn.send(message)
+                        logger.debug(f"Broadcast message to {member} in room {room}")
             except Exception as e:
-                logger.error(f"Failed to broadcast message to {member}: {e}")
+                # During shutdown, connections may be closing - log as debug instead of error
+                if self.running:
+                    logger.error(f"Failed to broadcast message to {member}: {e}")
+                else:
+                    logger.debug(f"Failed to broadcast message to {member} during shutdown: {e}")
     
 
     def _handle_list_rooms(self, conn: Connection) -> None:
@@ -277,7 +285,7 @@ class Server:
 
     def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
         """
-        Relay a message from a client in a room to all other clients in the room
+        Relay a message from a client in a room to all clients in the room (including the sender)
         
         Args:
             conn: The client connection
@@ -304,9 +312,11 @@ class Server:
                     pass # ignore errors on send
                 return
         
-        # Relay message to all other clients in room
+        # Relay message to all clients in room (including the sender)
         timestamp = int(time.time())
-        self._broadcast_to_room(room, room_message(room, username, message_content, timestamp))
+        relay_msg = room_message(room, username, message_content, timestamp)
+        logger.debug(f"Relaying message from {username} to room {room}: {relay_msg}")
+        self._broadcast_to_room(room, relay_msg)
     
     def _remove_client_from_rooms(self, username: str) -> None:
         """
