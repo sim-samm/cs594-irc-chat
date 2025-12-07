@@ -241,7 +241,7 @@ class Server:
         self._broadcast_to_room(room, user_joined_message(room, username, users_copy))
 
 
-    def _broadcast_to_room(self, room: str, message: dict) -> None:
+    def _broadcast_to_room(self, room: str, message: dict, exclude: Optional[str] = None) -> None:
         """
         Broadcast a message to all clients in a room
         
@@ -255,6 +255,8 @@ class Server:
             members = list(self.rooms[room])
         
         for member in members:
+            if exclude and member == exclude:
+                continue # skip excluded member
             try:
                 with self._registry_lock:
                     if member in self.clients:
