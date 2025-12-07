@@ -1,8 +1,10 @@
 import socket
 import threading
 import logging
-from typing import Optional, Set
+from typing import Optional, Set, Dict
 from protocol.connection import Connection
+from protocol.messages import protocol_error
+from protocol.handshake import perform_handshake
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,8 @@ class Server:
         self.running = False # flag for running server
         self.client_threads: Set[threading.Thread] = set() # set of client threads, type hint
         self._lock = threading.Lock() # lock for thread management
+        self.clients: Dict[str, Connection] = {} # client registry, keyed by username
+        self._registry_lock = threading.Lock() # lock for client registry
 
     def start(self) -> None:
         """ Starts the server. Runs until stop() is called."""
@@ -77,13 +81,42 @@ class Server:
 
     def _handle_client(self, client_sock: socket.socket, client_addr: tuple) -> None:
         "Handle messages from a client within its thread"
+        authenticated = False
+        username: Optional[str] = None
         try:
             with Connection(client_sock) as conn:
+                first_message = True # flag for first message
                 while self.running:
                     try: 
                         message = conn.receive()
-                        # TODO: add message proccesing
-                        logger.debug(f"Recieved from {client_addr}: {message}")
+                        if first_message:
+                            first_message = False
+                            # Get snapshot of existing usernames for handshake
+                            with self._registry_lock:
+                                existing = set(self.clients.keys())
+                            
+                            # Perform handshake
+                            success, username = perform_handshake(conn, message, existing, logger)
+                            
+                            if success and username:
+                                # Register client
+                                with self._registry_lock:
+                                    self.clients[username] = conn
+                                authenticated = True
+                            else:
+                                break # client not authenticated
+
+                        else:
+                            # Check if client is authenticated
+                            if not authenticated:
+                                try:
+                                    conn.send(protocol_error("not authenticated"))
+                                except Exception:
+                                    pass # ignore errors on send
+                                break # client not authenticated
+                            
+                            # TODO: Process message
+                            
 
                     except ConnectionError:
                         logger.info(f"Client {client_addr} disconnected")
@@ -93,6 +126,10 @@ class Server:
             logger.error(f"Error handling client {client_addr}: {e}")
 
         finally:
+            # Remove client from registry
+            if authenticated and username:
+                with self._registry_lock:
+                    self.clients.pop(username, None)
             try:
                 client_sock.close()
             except Exception:
@@ -121,3 +158,4 @@ class Server:
                 logger.warning(f"Thread {thread.name} did not finish in time")
         
         logger.info("Server stopped")
+        
