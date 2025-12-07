@@ -185,3 +185,22 @@ def validate_leave_message(message: dict, conn: Connection) -> bool:
             pass
         return False
     return True
+
+
+def validate_list_users_message(message: dict, conn: Connection) -> bool:
+    """
+    Validate a list users message.
+    
+    Args:
+        message: The list users message to validate
+        conn: The connection to the client
+    Returns:
+        True if the list users message is valid, False otherwise
+    """
+    if "room" not in message:
+        try:
+            conn.send(protocol_error("missing 'room' field in list users message"))
+        except Exception:
+            pass
+        return False
+    return True
