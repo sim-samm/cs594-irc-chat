@@ -3,7 +3,7 @@ import threading
 import logging
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.messages import protocol_error
+from protocol.messages import protocol_error, name_taken_error
 from protocol.handshake import perform_handshake
 
 logger = logging.getLogger(__name__)
@@ -98,9 +98,14 @@ class Server:
                             # Perform handshake
                             success, username = perform_handshake(conn, message, existing, logger)
                             
-                            if success and username:
-                                # Register client
+                            if success and username: # register client
                                 with self._registry_lock:
+                                    if username in self.clients: 
+                                        try:
+                                            conn.send(name_taken_error(username))
+                                        except Exception:
+                                            pass # ignore errors on send
+                                        break # username already taken
                                     self.clients[username] = conn
                                 authenticated = True
                             else:
