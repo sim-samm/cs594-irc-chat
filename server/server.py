@@ -9,7 +9,8 @@ from protocol.validation import (
     validate_room_name,
     validate_message_content,
     validate_message_format,
-    validate_leave_message
+    validate_leave_message,
+    validate_list_users_message
 )
 from protocol.messages import (
     protocol_error, 
@@ -20,6 +21,7 @@ from protocol.messages import (
     user_joined_message,
     list_rooms_message,
     user_left_message,
+    user_list_message,
     invalid_message_error,
     not_in_room_error,
     room_message,
@@ -188,6 +190,8 @@ class Server:
             self._handle_join_room(conn, message, username)
         elif msg_type == "list_rooms":
             self._handle_list_rooms(conn)
+        elif msg_type == "list_users":
+            self._handle_list_users(conn, message)
         elif msg_type == "send":
             self._relay_message(conn, message, username)
         elif msg_type == "leave":
@@ -287,6 +291,29 @@ class Server:
             conn.send(list_rooms_message(rooms))
         except Exception as e:
             logger.error(f"Failed to send list_rooms response: {e}")
+    
+
+    def _handle_list_users(self, conn: Connection, message: dict) -> None:
+        """
+        Handle a list users message from a client
+        
+        Args:
+            conn: The client connection
+            message: The list users message
+        """
+        if not validate_list_users_message(message, conn):
+            return
+        
+        # Get list of users in room
+        room = message["room"]
+        with self._room_lock:
+            users = sorted(list(self.rooms.get(room, set())))
+
+        # Send user list message
+        try:
+            conn.send(user_list_message(room, users))
+        except Exception as e:
+            logger.error(f"Failed to send user list message: {e}")
 
     
     def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
