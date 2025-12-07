@@ -254,21 +254,21 @@ class Server:
                 return
             members = list(self.rooms[room])
         
-            for member in members:
-                if exclude and member == exclude:
-                    continue # skip excluded member
-                try:
-                    with self._registry_lock:
-                        if member in self.clients:
-                            member_conn = self.clients[member]
-                            member_conn.send(message)
-                            logger.debug(f"Broadcast message to {member} in room {room}")
-                except BrokenPipeError:
-                    # Connection closed during shutdown
-                    logger.debug(f"Ignoring broken pipe to {member} during shutdown")
-                    continue
-                except Exception as e:
-                    logger.error(f"Failed to broadcast message to {member}: {e}")
+        for member in members:
+            if exclude and member == exclude:
+                continue # skip excluded member
+            try:
+                with self._registry_lock:
+                    if member in self.clients:
+                        member_conn = self.clients[member]
+                        member_conn.send(message)
+                        logger.debug(f"Broadcast message to {member} in room {room}")
+            except BrokenPipeError:
+                # Connection closed during shutdown
+                logger.debug(f"Ignoring broken pipe to {member} during shutdown")
+                continue
+            except Exception as e:
+                logger.error(f"Failed to broadcast message to {member}: {e}")
     
 
     def _handle_list_rooms(self, conn: Connection) -> None:
