@@ -134,7 +134,7 @@ def list_rooms_message(rooms: List[str]) -> Dict[str, Any]:
         List rooms message dictionary
     """
     return {
-        "type": "list_rooms",
+        "type": "room_list",
         "rooms": rooms
     }
 
@@ -219,3 +219,20 @@ def left_message(room: str) -> Dict[str, Any]:
         "type": "left",
         "room": room
     } 
+
+def user_list_message(room: str, users: List[str]) -> Dict[str, Any]:
+    """
+    Create a user_list response message.
+    
+    Args:
+        room: The room name
+        users: List of usernames in the room
+        
+    Returns:
+        User list message dictionary
+    """
+    return {
+        "type": "user_list",
+        "room": room,
+        "users": users
+    }
