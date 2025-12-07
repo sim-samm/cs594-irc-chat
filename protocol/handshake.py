@@ -34,6 +34,31 @@ def validate_username(username: str) -> bool:
     # Username format is valid (uniqueness checked separately)
     return True
 
+def validate_room_name(room_name: str) -> bool:
+    """
+    Validate a room name.
+    
+    Args:
+        room_name: The room name
+    Returns:
+        True if the room name is valid, False otherwise
+    """
+    # Check if room name is provided
+    if not room_name:
+        return False
+    # Must be between 1 and 30 characters
+    if not 1 <= len(room_name) <= 30:
+        return False
+    # No leading or trailing whitespace
+    if room_name != room_name.strip():
+        return False
+    # Check pattern: alphanumeric with underscores and hyphens
+    pattern = r'^[a-zA-Z0-9_-]+$'
+    if not re.match(pattern, room_name):
+        return False
+    # Room name format is valid
+    return True
+
 
 def validate_hello_message(
     conn: Connection,
@@ -73,7 +98,7 @@ def validate_hello_message(
     # Validate username format
     if not validate_username(username):
         try:
-            conn.send(invalid_name_error(username))
+            conn.send(invalid_name_error(username, "username"))
         except Exception:
             pass  # ignore errors on send
         return (False, None)
