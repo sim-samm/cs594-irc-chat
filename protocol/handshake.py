@@ -40,16 +40,16 @@ def validate_username(username: str) -> bool:
 def perform_handshake(
     conn: Connection,
     message: dict,
-    registered_users: set[str],
     logger: logging.Logger
 ) -> tuple[bool, Optional[str]]:
     """
-    Perform the handshake with a client.
+    Perform the handshake validation with a client.
+    Validates message format and username format only.
+    Uniqueness checking and registration are handled by the server.
 
     Args:
         conn: The connection to the client
         message: The hello message from the client
-        registered_users: Set of existing usernames
         logger: Logger instance 
 
     Returns:
@@ -82,12 +82,7 @@ def perform_handshake(
             pass  # ignore errors on send
         return (False, None)
 
-    # Send welcome message
-    try:
-        conn.send(welcome_message(username))
-        logger.info(f"Client authenticated as {username}")
-        return (True, username)
-    except Exception as e:
-        logger.error(f"Failed to send welcome message: {e}")
-        return (False, None)
+    # Username format is valid - return it for server to check uniqueness and register
+    # Welcome message will be sent by server after successful registration
+    return (True, username)
 
