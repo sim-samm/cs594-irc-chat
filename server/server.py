@@ -1,10 +1,10 @@
 import socket
 import threading
 import logging
-import re
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.messages import welcome_message, error_message, protocol_error, name_taken_error, invalid_name_error
+from protocol.messages import protocol_error
+from protocol.handshake import perform_handshake
 
 logger = logging.getLogger(__name__)
 
@@ -91,11 +91,20 @@ class Server:
                         message = conn.receive()
                         if first_message:
                             first_message = False
-                            authenticated = self._handshake(conn, message, client_addr)
-                            if not authenticated:
+                            # Get snapshot of existing usernames for handshake
+                            with self._registry_lock:
+                                existing = set(self.clients.keys())
+                            
+                            # Perform handshake
+                            success, username = perform_handshake(conn, message, existing, logger)
+                            
+                            if success and username:
+                                # Register client
+                                with self._registry_lock:
+                                    self.clients[username] = conn
+                                authenticated = True
+                            else:
                                 break # client not authenticated
-                        
-                            username = message.get("username") # store for cleanup
 
                         else:
                             # Check if client is authenticated
@@ -149,107 +158,4 @@ class Server:
                 logger.warning(f"Thread {thread.name} did not finish in time")
         
         logger.info("Server stopped")
-        
-
-    def _validate_username(self, username: str) -> bool:
-        """
-        Validate a username.
-
-        Args:
-            username: The username to validate
-
-        Returns:
-            True if the username format is valid, False otherwise
-        """
-        # Check if username is provided
-        if not username:
-            return False
-        # Must be between 1 and 30 characters
-        if not 1 <= len(username) <= 30:
-            return False
-        # No leading or trailing whitespace
-        if username != username.strip():
-            return False
-        # Check pattern: alphanumeric with underscores and hyphens
-        pattern = r'^[a-zA-Z0-9_-]+$'
-        if not re.match(pattern, username):
-            return False
-        # Username format is valid (uniqueness checked separately)
-        return True
-
-
-    def _authenticate_client(self, conn: Connection, message: dict, client_addr: tuple) -> bool:
-        """
-        Authenticate a client to the server.
-
-        Args:
-            conn: The connection to the client
-            message: The hello message from the client
-            client_addr: The address of the client
-
-        Returns:
-            True if the authentication is successful, False otherwise
-        """
-
-        # Check for username
-        if "username" not in message:
-            try: 
-                conn.send(protocol_error("missing 'username' field in hello message"))
-            except Exception:
-                pass # ignore errors on send
-            return False
-        
-        username = message["username"]
-        # Validate username
-        if not self._validate_username(username):
-            try:
-                conn.send(invalid_name_error(username))
-            except Exception:
-                pass # ignore errors on send
-            return False
-
-        # Check if username is unique and register client
-        with self._registry_lock:
-            if username in self.clients:
-                try:
-                    conn.send(name_taken_error(username))
-                except Exception:
-                    pass # ignore errors on send
-                return False
-            # Register client
-            self.clients[username] = conn
-
-        # Send welcome message
-        try:
-            conn.send(welcome_message(username))
-            logger.info(f"Client {client_addr} authenticated as {username}")
-            return True
-        except Exception as e:
-            # Log error and remove client from registry
-            with self._registry_lock:
-                    self.clients.pop(username, None)
-            logger.error(f"Failed to send welcome to {client_addr}: {e}")
-            return False
-    
-
-    def _handshake(self, conn: Connection, message: dict, client_addr: tuple) -> bool:
-        """
-        Perform the handshake with a client.
-
-        Args:
-            conn: The connection to the client
-            message: The hello message from the client
-            client_addr: The address of the client
-        """
-        # Check if message is a hello message
-        if message.get("type") != "hello":
-            try:
-                conn.send(protocol_error("expected 'hello' message"))
-            except Exception:
-                pass # ignore errors on send
-            logger.warning(f"Client {client_addr} sent invalid hello message: {message}")
-            return False
-        
-        # Authenticate client
-        return self._authenticate_client(conn, message, client_addr)
         
