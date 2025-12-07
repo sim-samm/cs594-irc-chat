@@ -106,7 +106,7 @@ def validate_hello_message(
     # Username format is valid 
     return (True, username)
 
-def validate_message_content(message_content: str) -> bool:
+def validate_message_content(message_content: str, conn: Connection) -> bool:
     """
     Validate message content length.
     
@@ -117,7 +117,43 @@ def validate_message_content(message_content: str) -> bool:
         True if message content is valid, False otherwise
     """
     if not isinstance(message_content, str):
+        try:
+            conn.send(protocol_error("message content must be a string"))
+        except Exception:
+            pass
         return False
 
     # Maximum length is 2000 characters
-    return len(message_content) <= 2000
+    if len(message_content) > 2000:
+        try:
+            conn.send(invalid_message_error("message content exceeds maximum length"))
+        except Exception:
+            pass
+        return False
+    return True
+
+def validate_message_format(message: dict, conn: Connection) -> bool:
+    """
+    Validate message format.
+    
+    Args:
+        message: The message to validate
+        
+    Returns:
+        True if message format is valid, False otherwise
+    """
+    # Check if room is provided]
+    if "room" not in message:
+        try:
+            conn.send(protocol_error("missing 'room' field in send message"))
+        except Exception:
+            pass
+        return False
+    # Check if message is provided
+    if "message" not in message:
+        try:
+            conn.send(protocol_error("missing 'message' field in send message"))
+        except Exception:
+            pass
+        return False
+    return True

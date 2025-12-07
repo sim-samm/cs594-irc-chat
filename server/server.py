@@ -16,6 +16,7 @@ from protocol.messages import (
     user_left_message,
     notification_message,
     invalid_message_error,
+    not_in_room_error,
     room_message
 )
 
@@ -269,6 +270,41 @@ class Server:
             conn.send(list_rooms_message(rooms))
         except Exception as e:
             logger.error(f"Failed to send list_rooms response: {e}")
+
+    
+
+    def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Relay a message from a client in a room to all other clients in the room
+        
+        Args:
+            conn: The client connection
+            message: The message
+            username: The client username
+        """
+
+        # Validate message format
+        if not validate_message_format(message, conn):
+            return
+        
+        room = message["room"]
+        message_content = message["message"]
+
+        if not validate_message_content(message_content):
+            return
+        
+        # Check if client is in room
+        with self._room_lock:
+            if room not in self.rooms or username not in self.rooms[room]:
+                try:
+                    conn.send(not_in_room_error(room))
+                except Exception:
+                    pass # ignore errors on send
+                return
+        
+        # Relay message to all other clients in room
+        timestamp = int(time.time())
+        self._broadcast_to_room(room, room_message(room, username, message_content, timestamp))
     
     def _remove_client_from_rooms(self, username: str) -> None:
         """
