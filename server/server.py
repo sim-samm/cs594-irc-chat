@@ -81,6 +81,8 @@ class Server:
 
     def _handle_client(self, client_sock: socket.socket, client_addr: tuple) -> None:
         "Handle messages from a client within its thread"
+        authenticated = False
+        username: Optional[str] = None
         try:
             with Connection(client_sock) as conn:
                 first_message = True # flag for first message
@@ -93,7 +95,7 @@ class Server:
                             if not authenticated:
                                 break # client not authenticated
                         
-                            username = message["username"] # store for cleanup
+                            username = message.get("username") # store for cleanup
 
                         else:
                             # Check if client is authenticated
@@ -157,7 +159,7 @@ class Server:
             username: The username to validate
 
         Returns:
-            True if the username is valid, False otherwise
+            True if the username format is valid, False otherwise
         """
         # Check if username is provided
         if not username:
@@ -172,11 +174,7 @@ class Server:
         pattern = r'^[a-zA-Z0-9_-]+$'
         if not re.match(pattern, username):
             return False
-        # Check if username is already taken
-        with self._registry_lock:
-            if username in self.clients:
-                return False
-        # Username is valid
+        # Username format is valid (uniqueness checked separately)
         return True
 
 
@@ -210,7 +208,7 @@ class Server:
                 pass # ignore errors on send
             return False
 
-        # Check if username is unique
+        # Check if username is unique and register client
         with self._registry_lock:
             if username in self.clients:
                 try:
@@ -218,7 +216,7 @@ class Server:
                 except Exception:
                     pass # ignore errors on send
                 return False
-        # Register client
+            # Register client
             self.clients[username] = conn
 
         # Send welcome message
@@ -244,12 +242,12 @@ class Server:
             client_addr: The address of the client
         """
         # Check if message is a hello message
-        if message["type"] != "hello":
+        if message.get("type") != "hello":
             try:
                 conn.send(protocol_error("expected 'hello' message"))
             except Exception:
                 pass # ignore errors on send
-                logger.warning(f"Client {client_addr} sent invalid hello message: {message}")
+            logger.warning(f"Client {client_addr} sent invalid hello message: {message}")
             return False
         
         # Authenticate client
