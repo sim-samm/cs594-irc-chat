@@ -106,3 +106,18 @@ def validate_hello_message(
     # Username format is valid 
     return (True, username)
 
+def validate_message_content(message_content: str) -> bool:
+    """
+    Validate message content length.
+    
+    Args:
+        message_content: The message content to validate
+        
+    Returns:
+        True if message content is valid, False otherwise
+    """
+    if not isinstance(message_content, str):
+        return False
+
+    # Maximum length is 2000 characters
+    return len(message_content) <= 2000
