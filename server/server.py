@@ -307,8 +307,8 @@ class Server:
         # Get list of users in room
         room = message["room"]
         with self._room_lock:
-            users = sorted(list(self.rooms[room])) # for message payload
-        
+            users = sorted(list(self.rooms.get(room, set())))
+
         # Send user list message
         try:
             conn.send(user_list_message(room, users))
