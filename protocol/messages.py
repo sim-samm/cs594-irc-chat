@@ -236,3 +236,15 @@ def user_list_message(room: str, users: List[str]) -> Dict[str, Any]:
         "room": room,
         "users": users
     }
+
+
+def goodbye_message() -> Dict[str, Any]:
+    """
+    Create a goodbye message for graceful client disconnection.
+    
+    Returns:
+        Goodbye message dictionary
+    """
+    return {
+        "type": "goodbye"
+    }
