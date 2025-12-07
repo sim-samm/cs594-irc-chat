@@ -153,3 +153,53 @@ def user_left_message(room: str, username: str, users: List[str]) -> Dict[str, A
         "username": username,
         "users": users
     }
+
+def not_in_room_error(room: str) -> Dict[str, Any]:
+    """
+    Create a NOT_IN_ROOM error message.
+    
+    Args:
+        room: The room name the client is not in
+        
+    Returns:
+        NOT_IN_ROOM error message dictionary
+    """
+    return error_message(
+        "NOT_IN_ROOM",
+        f"You are not a member of room '{room}'"
+    )
+
+
+def invalid_message_error(message: str = "Message content exceeds maximum length") -> Dict[str, Any]:
+    """
+    Create an INVALID_MESSAGE error message.
+    
+    Args:
+        message: Error message text
+        
+    Returns:
+        INVALID_MESSAGE error message dictionary
+    """
+    return error_message("INVALID_MESSAGE", message)
+
+
+def room_message(room: str, from_username: str, message_content: str, timestamp: int) -> Dict[str, Any]:
+    """
+    Create a relayed room message with augmented fields.
+    
+    Args:
+        room: The room name
+        from_username: The sender's username
+        message_content: The message content
+        timestamp: Unix timestamp (seconds since epoch)
+        
+    Returns:
+        Relayed message dictionary
+    """
+    return {
+        "type": "message",
+        "room": room,
+        "from": from_username,
+        "message": message_content,
+        "timestamp": timestamp
+    }
