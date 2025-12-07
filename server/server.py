@@ -240,10 +240,6 @@ class Server:
             room: The room name
             message: The message to broadcast
         """
-        # Skip broadcasts if server is shutting down (prevents Broken pipe errors during teardown)
-        if not self.running:
-            return
-        
         with self._room_lock:
             if room not in self.rooms:
                 return
@@ -256,12 +252,12 @@ class Server:
                         member_conn = self.clients[member]
                         member_conn.send(message)
                         logger.debug(f"Broadcast message to {member} in room {room}")
+            except BrokenPipeError:
+                # Connection closed during shutdown - ignore silently or log as debug
+                logger.debug(f"Ignoring broken pipe to {member} during shutdown")
+                continue
             except Exception as e:
-                # During shutdown, connections may be closing - log as debug instead of error
-                if self.running:
-                    logger.error(f"Failed to broadcast message to {member}: {e}")
-                else:
-                    logger.debug(f"Failed to broadcast message to {member} during shutdown: {e}")
+                logger.error(f"Failed to broadcast message to {member}: {e}")
     
 
     def _handle_list_rooms(self, conn: Connection) -> None:
