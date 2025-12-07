@@ -42,8 +42,6 @@ def validate_hello_message(
 ) -> tuple[bool, Optional[str]]:
     """
     Validate a hello message from a client.
-    Validates message format and username format only.
-    Uniqueness checking and registration are handled by the server.
 
     Args:
         conn: The connection to the client
@@ -80,7 +78,6 @@ def validate_hello_message(
             pass  # ignore errors on send
         return (False, None)
 
-    # Username format is valid - return it for server to check uniqueness and register
-    # Welcome message will be sent by server after successful registration
+    # Username format is valid 
     return (True, username)
 

@@ -95,29 +95,26 @@ class Server:
                             # Validate hello message
                             success, username = validate_hello_message(conn, message, logger)
                             
+                            # Register client
                             if success and username:
-                                # Atomically check uniqueness and register client
                                 with self._registry_lock:
-                                    if username in self.clients:
-                                        # Username already taken
+                                    if username in self.clients: # Username already taken
                                         try:
                                             conn.send(name_taken_error(username))
                                         except Exception:
                                             pass # ignore errors on send
-                                        break # username already taken
+                                        break 
                                     
-                                    # Register client atomically
                                     self.clients[username] = conn
                                     authenticated = True
                                 
-                                # Send welcome message after successful registration
+                                # Send welcome message
                                 if authenticated:
                                     try:
                                         conn.send(welcome_message(username))
                                         logger.info(f"Client authenticated as {username}")
                                     except Exception as e:
                                         logger.error(f"Failed to send welcome message: {e}")
-                                        # Registration succeeded but welcome failed - still authenticated
                                         pass
                             else:
                                 break # client not authenticated
