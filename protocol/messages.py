@@ -81,3 +81,58 @@ def invalid_name_error(username: str) -> Dict[str, Any]:
         "INVALID_NAME",
         f"Username '{username}' violates naming constraints"
     )
+
+
+
+def joined_message(room: str, users: List[str]) -> Dict[str, Any]:
+    """
+    Create a joined message for successful room join.
+    
+    Args:
+        room: The room name
+        users: List of usernames in the room
+        
+    Returns:
+        Joined message dictionary
+    """
+    return {
+        "type": "joined",
+        "room": room,
+        "users": users
+    }
+
+
+def user_joined_message(room: str, username: str, users: List[str]) -> Dict[str, Any]:
+    """
+    Create a user_joined broadcast message.
+    
+    Args:
+        room: The room name
+        username: The username that joined
+        users: List of usernames in the room after join
+        
+    Returns:
+        User joined message dictionary
+    """
+    return {
+        "type": "user_joined",
+        "room": room,
+        "username": username,
+        "users": users
+    }
+
+
+def list_rooms_message(rooms: List[str]) -> Dict[str, Any]:
+    """
+    Create a list_rooms response message.
+    
+    Args:
+        rooms: List of room names
+        
+    Returns:
+        List rooms message dictionary
+    """
+    return {
+        "type": "list_rooms",
+        "rooms": rooms
+    }
