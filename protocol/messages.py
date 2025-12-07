@@ -1,5 +1,5 @@
 # Messages: type definitions and validation
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 # Message Construction Functions
 def welcome_message(username: str, message: str = "Connected to IRC server") -> Dict[str, Any]:
@@ -135,4 +135,20 @@ def list_rooms_message(rooms: List[str]) -> Dict[str, Any]:
     return {
         "type": "list_rooms",
         "rooms": rooms
+    }
+
+def user_left_message(room: str, username: str, users: List[str]) -> Dict[str, Any]:
+    """
+    Create a user_left broadcast message.
+    
+    Args:
+        room: The room name
+        username: The username that left
+        users: List of usernames in the room after leave
+    """
+    return {
+        "type": "user_left",
+        "room": room,
+        "username": username,
+        "users": users
     }

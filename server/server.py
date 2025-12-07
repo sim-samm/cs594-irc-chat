@@ -3,8 +3,17 @@ import threading
 import logging
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.messages import protocol_error, name_taken_error, welcome_message
-from protocol.handshake import validate_hello_message
+from protocol.handshake import validate_hello_message, validate_room_name
+from protocol.messages import (
+    protocol_error, 
+    name_taken_error, 
+    welcome_message,
+    invalid_name_error,
+    joined_message,
+    user_joined_message,
+    list_rooms_message,
+    user_left_message
+)
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +41,8 @@ class Server:
         self._lock = threading.Lock() # lock for thread management
         self.clients: Dict[str, Connection] = {} # client registry, keyed by username
         self._registry_lock = threading.Lock() # lock for client registry
+        self.rooms: Dict[str, Set[str]] = {} # room registry, keyed by room name
+        self._room_lock = threading.Lock() # lock for room registry
 
     def start(self) -> None:
         """ Starts the server. Runs until stop() is called."""
@@ -128,7 +139,8 @@ class Server:
                                     pass # ignore errors on send
                                 break # client not authenticated
                             
-                            # TODO: Process message
+                            # Process message
+                            self._process_message(conn, message, username)
                             
 
                     except ConnectionError:
@@ -143,11 +155,133 @@ class Server:
             if authenticated and username:
                 with self._registry_lock:
                     self.clients.pop(username, None)
+                    self._remove_client_from_rooms(username)
             try:
                 client_sock.close()
             except Exception:
                 pass # ignore errors on close
             logger.info(f"Closed connection to {client_addr}")
+
+
+    def _process_message(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Process a message from a client
+        
+        Args:
+            conn: The client connection
+            message: The message
+            username: The client username
+        """
+        msg_type = message.get("type")
+
+        if msg_type == "join":
+            self._handle_join_room(conn, message, username)
+        elif msg_type == "list_rooms":
+            self._handle_list_rooms(conn)
+        else:
+            try:
+                conn.send(protocol_error(f"unknown message type: {msg_type}"))
+            except Exception:
+                pass # ignore errors on send
+            logger.warning(f"Unknown message type: {msg_type}")
+    
+    def _handle_join_room(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Handle a join room message from a client
+        
+        Args:
+            conn: The client connection
+            message: The join room message
+            username: The client username
+        """
+        if "room" not in message:
+            try:
+                conn.send(protocol_error("missing 'room' field in join message"))
+            except Exception:
+                pass # ignore errors on send
+            return
+        
+        room = message["room"]
+        if not validate_room_name(room):
+            try:
+                conn.send(invalid_name_error(room))
+            except Exception:
+                pass # ignore errors on send
+            return
+        
+        # Check / create room and add client to room
+        with self._room_lock:
+            if room not in self.rooms:
+                self.rooms[room] = set()
+            self.rooms[room].add(username)
+            users = sorted(list(self.rooms[room])) # for broadcasting
+        
+        users_copy = users.copy() # for message payload
+
+        # Send joined message
+        try:
+            conn.send(joined_message(room, users_copy))
+        except Exception as e:
+            logger.error(f"Failed to send joined message: {e}")
+        
+        self._broadcast_to_room(room, user_joined_message(room, username, users_copy))
+    
+    def _broadcast_to_room(self, room: str, message: dict) -> None:
+        """
+        Broadcast a message to all clients in a room
+        
+        Args:
+            room: The room name
+            message: The message to broadcast
+        """
+        with self._room_lock:
+            if room not in self.rooms:
+                return
+            members = list(self.rooms[room])
+        
+        for member in members:
+            try:
+                with self._registry_lock:
+                    if member in self.clients:
+                        member_conn = self.clients[member]
+                        member_conn.send(message)
+            except Exception as e:
+                logger.error(f"Failed to broadcast message to {member}: {e}")
+    
+
+    def _handle_list_rooms(self, conn: Connection) -> None:
+        """
+        Handle a list rooms message from a client
+        
+        Args:
+            conn: The client connection
+        """
+        # List of all rooms
+        with self._room_lock:
+            rooms = sorted(list(self.rooms.keys()))
+
+        # Send list rooms message
+        try:
+            conn.send(list_rooms_message(rooms))
+        except Exception as e:
+            logger.error(f"Failed to send list_rooms response: {e}")
+    
+    def _remove_client_from_rooms(self, username: str) -> None:
+        """
+        Remove a client from all rooms they are in
+        
+        Args:
+            username: The client username
+        """
+        rooms_affected = []
+        with self._room_lock:
+            for room, members in self.rooms.items():
+                if username in members:
+                    members.remove(username)
+                    rooms_affected.append((room, sorted(list(members))))
+        
+        for room, remaining_members in rooms_affected:
+            self._broadcast_to_room(room, user_left_message(room, username, remaining_members))
 
 
     def stop(self) -> None:
