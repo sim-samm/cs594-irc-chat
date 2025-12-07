@@ -4,7 +4,8 @@ from typing import Optional
 from protocol.connection import Connection
 from protocol.messages import (
     protocol_error,
-    invalid_name_error
+    invalid_name_error,
+    invalid_message_error
 )
 
 

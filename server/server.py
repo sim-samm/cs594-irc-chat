@@ -4,7 +4,7 @@ import logging
 import time
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.handshake import validate_hello_message, validate_room_name, validate_message_content
+from protocol.validation import validate_hello_message, validate_room_name, validate_message_content, validate_message_format
 from protocol.messages import (
     protocol_error, 
     name_taken_error, 
@@ -290,7 +290,7 @@ class Server:
         room = message["room"]
         message_content = message["message"]
 
-        if not validate_message_content(message_content):
+        if not validate_message_content(message_content, conn):
             return
         
         # Check if client is in room
