@@ -4,12 +4,12 @@ from typing import Dict, Any, Optional
 
 class Connection:
     """
-    Connection for sending and receiving JSON-TCP messages
+    Connection for sending and receiving JSON messages
 
     Protocol:
+    - Message Format: JSON
     - Framing: newline-delimited
     - Encoding: UTF-8
-    - Format: JSON
     """
 
     def __init__(self, sock: socket.socket):
@@ -43,7 +43,7 @@ class Connection:
         self.sock.sendall(encoded_message)
 
 
-    def receive(self) -> Optional[Dict[str, Any]]:
+    def receive(self) -> Dict[str, Any]:
         """
         Receives a JSON message from the server.
 

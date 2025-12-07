@@ -13,7 +13,7 @@ class Server:
     Specifications
     - Port: 54321 for TCP listening
     - Connections: handled concurrently with threading
-    - Messages: newline-delimited JSON over TCP
+    - Message Format: JSON
     """
 
     def __init__(self, host: str = 'localhost', port: int = 54321):
