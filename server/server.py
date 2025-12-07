@@ -1,9 +1,10 @@
 import socket
 import threading
 import logging
+import time
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.handshake import validate_hello_message, validate_room_name
+from protocol.validation import validate_hello_message, validate_room_name, validate_message_content, validate_message_format
 from protocol.messages import (
     protocol_error, 
     name_taken_error, 
@@ -12,7 +13,10 @@ from protocol.messages import (
     joined_message,
     user_joined_message,
     list_rooms_message,
-    user_left_message
+    user_left_message,
+    invalid_message_error,
+    not_in_room_error,
+    room_message
 )
 
 logger = logging.getLogger(__name__)
@@ -70,7 +74,7 @@ class Server:
                 thread = threading.Thread(
                     target=self._handle_client,
                     args=(client_sock, client_addr),
-                    daemon=False # for proper jions
+                    daemon=True
                 )
                 thread.start()
 
@@ -142,10 +146,9 @@ class Server:
                             # Process message
                             self._process_message(conn, message, username)
                             
-
-                    except ConnectionError:
+                    except ConnectionError: # client disconnected
                         logger.info(f"Client {client_addr} disconnected")
-                        break # client disconnected
+                        break
 
         except Exception as e:
             logger.error(f"Error handling client {client_addr}: {e}")
@@ -178,6 +181,8 @@ class Server:
             self._handle_join_room(conn, message, username)
         elif msg_type == "list_rooms":
             self._handle_list_rooms(conn)
+        elif msg_type == "send":
+            self._relay_message(conn, message, username)
         else:
             try:
                 conn.send(protocol_error(f"unknown message type: {msg_type}"))
@@ -245,6 +250,11 @@ class Server:
                     if member in self.clients:
                         member_conn = self.clients[member]
                         member_conn.send(message)
+                        logger.debug(f"Broadcast message to {member} in room {room}")
+            except BrokenPipeError:
+                # Connection closed during shutdown
+                logger.debug(f"Ignoring broken pipe to {member} during shutdown")
+                continue
             except Exception as e:
                 logger.error(f"Failed to broadcast message to {member}: {e}")
     
@@ -265,6 +275,43 @@ class Server:
             conn.send(list_rooms_message(rooms))
         except Exception as e:
             logger.error(f"Failed to send list_rooms response: {e}")
+
+    
+
+    def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Relay a message from a client in a room to all clients in the room (including the sender)
+        
+        Args:
+            conn: The client connection
+            message: The message
+            username: The client username
+        """
+
+        # Validate message format
+        if not validate_message_format(message, conn):
+            return
+        
+        room = message["room"]
+        message_content = message["message"]
+
+        if not validate_message_content(message_content, conn):
+            return
+        
+        # Check if client is in room
+        with self._room_lock:
+            if room not in self.rooms or username not in self.rooms[room]:
+                try:
+                    conn.send(not_in_room_error(room))
+                except Exception:
+                    pass # ignore errors on send
+                return
+        
+        # Relay message to all clients in room (including the sender)
+        timestamp = int(time.time())
+        relay_msg = room_message(room, username, message_content, timestamp)
+        logger.debug(f"Relaying message from {username} to room {room}: {relay_msg}")
+        self._broadcast_to_room(room, relay_msg)
     
     def _remove_client_from_rooms(self, username: str) -> None:
         """
@@ -298,9 +345,8 @@ class Server:
         # Wait for threads to finish
         with self._lock:
             threads = list(self.client_threads)
-
         for thread in threads:
-            thread.join(timeout=2.0)
+            thread.join(timeout=1.0)
             if thread.is_alive():
                 logger.warning(f"Thread {thread.name} did not finish in time")
         
