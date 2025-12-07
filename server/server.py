@@ -3,8 +3,8 @@ import threading
 import logging
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.messages import protocol_error
-from protocol.handshake import perform_handshake
+from protocol.messages import protocol_error, name_taken_error, welcome_message
+from protocol.handshake import validate_hello_message
 
 logger = logging.getLogger(__name__)
 
@@ -91,18 +91,31 @@ class Server:
                         message = conn.receive()
                         if first_message:
                             first_message = False
-                            # Get snapshot of existing usernames for handshake
-                            with self._registry_lock:
-                                existing = set(self.clients.keys())
                             
-                            # Perform handshake
-                            success, username = perform_handshake(conn, message, existing, logger)
+                            # Validate hello message
+                            success, username = validate_hello_message(conn, message, logger)
                             
+                            # Register client
                             if success and username:
-                                # Register client
                                 with self._registry_lock:
+                                    if username in self.clients: # Username already taken
+                                        try:
+                                            conn.send(name_taken_error(username))
+                                        except Exception:
+                                            pass # ignore errors on send
+                                        break 
+                                    
                                     self.clients[username] = conn
-                                authenticated = True
+                                    authenticated = True
+                                
+                                # Send welcome message
+                                if authenticated:
+                                    try:
+                                        conn.send(welcome_message(username))
+                                        logger.info(f"Client authenticated as {username}")
+                                    except Exception as e:
+                                        logger.error(f"Failed to send welcome message: {e}")
+                                        pass
                             else:
                                 break # client not authenticated
 

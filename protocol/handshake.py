@@ -3,9 +3,7 @@ import logging
 from typing import Optional
 from protocol.connection import Connection
 from protocol.messages import (
-    welcome_message,
     protocol_error,
-    name_taken_error,
     invalid_name_error
 )
 
@@ -37,19 +35,17 @@ def validate_username(username: str) -> bool:
     return True
 
 
-def perform_handshake(
+def validate_hello_message(
     conn: Connection,
     message: dict,
-    registered_users: set[str],
     logger: logging.Logger
 ) -> tuple[bool, Optional[str]]:
     """
-    Perform the handshake with a client.
+    Validate a hello message from a client.
 
     Args:
         conn: The connection to the client
         message: The hello message from the client
-        registered_users: Set of existing usernames
         logger: Logger instance 
 
     Returns:
@@ -82,20 +78,6 @@ def perform_handshake(
             pass  # ignore errors on send
         return (False, None)
 
-    # Check if username is unique
-    if username in registered_users:
-        try:
-            conn.send(name_taken_error(username))
-        except Exception:
-            pass  # ignore errors on send
-        return (False, None)
-
-    # Send welcome message
-    try:
-        conn.send(welcome_message(username))
-        logger.info(f"Client authenticated as {username}")
-        return (True, username)
-    except Exception as e:
-        logger.error(f"Failed to send welcome message: {e}")
-        return (False, None)
+    # Username format is valid 
+    return (True, username)
 
