@@ -82,14 +82,6 @@ def perform_handshake(
             pass  # ignore errors on send
         return (False, None)
 
-    # Check if username is unique
-    if username in registered_users:
-        try:
-            conn.send(name_taken_error(username))
-        except Exception:
-            pass  # ignore errors on send
-        return (False, None)
-
     # Send welcome message
     try:
         conn.send(welcome_message(username))
