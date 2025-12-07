@@ -333,6 +333,38 @@ class Server:
             username: The client username
         """
 
+        if not validate_leave_message(message, conn):
+            return
+        
+        room = message["room"]
+        
+        # Check if client is in room
+        with self._room_lock:
+            if room not in self.rooms or username not in self.rooms[room]:
+                try:
+                    conn.send(not_in_room_error(room))
+                except Exception:
+                    pass # ignore errors on send
+                return
+        
+            # Remove client from room
+            self.rooms[room].remove(username)
+            remaining_users = sorted(list(self.rooms[room])) # for message payload
+
+            # Clean up empty rooms
+            room_is_empty = len(remaining_users) == 0
+            if room_is_empty:
+                self.rooms.pop(room)
+
+        # Send left message
+        try:
+            conn.send(left_message(room))
+        except Exception as e:
+            logger.error(f"Failed to send left message: {e}")
+
+        # Broadcast user left message to remaining users in room
+        if not room_is_empty:
+            self._broadcast_to_room(room, user_left_message(room, username, remaining_users), exclude=username)
 
 
     def _remove_client_from_rooms(self, username: str) -> None:
