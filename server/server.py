@@ -74,7 +74,7 @@ class Server:
                 thread = threading.Thread(
                     target=self._handle_client,
                     args=(client_sock, client_addr),
-                    daemon=False # for proper jions
+                    daemon=True
                 )
                 thread.start()
 
@@ -146,10 +146,9 @@ class Server:
                             # Process message
                             self._process_message(conn, message, username)
                             
-
-                    except ConnectionError:
+                    except ConnectionError: # client disconnected
                         logger.info(f"Client {client_addr} disconnected")
-                        break # client disconnected
+                        break
 
         except Exception as e:
             logger.error(f"Error handling client {client_addr}: {e}")
@@ -253,7 +252,7 @@ class Server:
                         member_conn.send(message)
                         logger.debug(f"Broadcast message to {member} in room {room}")
             except BrokenPipeError:
-                # Connection closed during shutdown - ignore silently or log as debug
+                # Connection closed during shutdown
                 logger.debug(f"Ignoring broken pipe to {member} during shutdown")
                 continue
             except Exception as e:
@@ -346,9 +345,8 @@ class Server:
         # Wait for threads to finish
         with self._lock:
             threads = list(self.client_threads)
-
         for thread in threads:
-            thread.join(timeout=2.0)
+            thread.join(timeout=1.0)
             if thread.is_alive():
                 logger.warning(f"Thread {thread.name} did not finish in time")
         
