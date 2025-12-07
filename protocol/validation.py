@@ -158,3 +158,30 @@ def validate_message_format(message: dict, conn: Connection) -> bool:
             pass
         return False
     return True
+
+def validate_leave_message(message: dict, conn: Connection) -> bool:
+    """
+    Validate leave message format.
+    
+    Args:
+        message: The leave message to validate
+        
+    Returns:
+        True if leave message format is valid, False otherwise
+    """
+    # Check if room is provided
+    if "room" not in message:
+        try:
+            conn.send(protocol_error("missing 'room' field in leave message"))
+        except Exception:
+            pass
+        return False
+    
+    room = message["room"]
+    if not validate_room_name(room):
+        try:
+            conn.send(invalid_name_error(room, "room"))
+        except Exception:
+            pass
+        return False
+    return True

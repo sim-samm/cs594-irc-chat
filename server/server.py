@@ -4,7 +4,13 @@ import logging
 import time
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
-from protocol.validation import validate_hello_message, validate_room_name, validate_message_content, validate_message_format
+from protocol.validation import (
+    validate_hello_message, 
+    validate_room_name,
+    validate_message_content,
+    validate_message_format,
+    validate_leave_message
+)
 from protocol.messages import (
     protocol_error, 
     name_taken_error, 
@@ -16,7 +22,8 @@ from protocol.messages import (
     user_left_message,
     invalid_message_error,
     not_in_room_error,
-    room_message
+    room_message,
+    left_message
 )
 
 logger = logging.getLogger(__name__)
@@ -183,6 +190,8 @@ class Server:
             self._handle_list_rooms(conn)
         elif msg_type == "send":
             self._relay_message(conn, message, username)
+        elif msg_type == "leave":
+            self._handle_leave_room(conn, message, username)
         else:
             try:
                 conn.send(protocol_error(f"unknown message type: {msg_type}"))
@@ -230,7 +239,8 @@ class Server:
             logger.error(f"Failed to send joined message: {e}")
         
         self._broadcast_to_room(room, user_joined_message(room, username, users_copy))
-    
+
+
     def _broadcast_to_room(self, room: str, message: dict) -> None:
         """
         Broadcast a message to all clients in a room
@@ -277,7 +287,6 @@ class Server:
             logger.error(f"Failed to send list_rooms response: {e}")
 
     
-
     def _relay_message(self, conn: Connection, message: dict, username: str) -> None:
         """
         Relay a message from a client in a room to all clients in the room (including the sender)
@@ -312,7 +321,20 @@ class Server:
         relay_msg = room_message(room, username, message_content, timestamp)
         logger.debug(f"Relaying message from {username} to room {room}: {relay_msg}")
         self._broadcast_to_room(room, relay_msg)
-    
+
+
+    def _handle_leave_room(self, conn: Connection, message: dict, username: str) -> None:
+        """
+        Handle a leave room message from a client
+        
+        Args:
+            conn: The client connection
+            message: The leave room message
+            username: The client username
+        """
+
+
+
     def _remove_client_from_rooms(self, username: str) -> None:
         """
         Remove a client from all rooms they are in
