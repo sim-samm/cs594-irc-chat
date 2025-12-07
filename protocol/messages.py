@@ -203,3 +203,19 @@ def room_message(room: str, from_username: str, message_content: str, timestamp:
         "message": message_content,
         "timestamp": timestamp
     }
+
+
+def left_message(room: str) -> Dict[str, Any]:
+    """
+    Create a left room message for successful room leave.
+    
+    Args:
+        room: The room name that was left
+        
+    Returns:
+        Left room message dictionary
+    """
+    return {
+        "type": "left",
+        "room": room
+    } 
