@@ -67,19 +67,20 @@ def name_taken_error(username: str) -> Dict[str, Any]:
     )
 
 
-def invalid_name_error(username: str) -> Dict[str, Any]:
+def invalid_name_error(name: str, name_type: str = "name") -> Dict[str, Any]:
     """
     Create an INVALID_NAME error message.
     
     Args:
-        username: The invalid username
+        name: The invalid name 
+        name_type: Type of name 
         
     Returns:
         INVALID_NAME error message dictionary
     """
     return error_message(
         "INVALID_NAME",
-        f"Username '{username}' violates naming constraints"
+        f"{name_type.capitalize()} '{name}' violates naming constraints"
     )
 
 

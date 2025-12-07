@@ -98,7 +98,7 @@ def validate_hello_message(
     # Validate username format
     if not validate_username(username):
         try:
-            conn.send(invalid_name_error(username))
+            conn.send(invalid_name_error(username, "username"))
         except Exception:
             pass  # ignore errors on send
         return (False, None)

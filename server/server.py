@@ -204,7 +204,7 @@ class Server:
         room = message["room"]
         if not validate_room_name(room):
             try:
-                conn.send(invalid_name_error(room))
+                conn.send(invalid_name_error(room, "room"))
             except Exception:
                 pass # ignore errors on send
             return
