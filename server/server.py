@@ -83,11 +83,29 @@ class Server:
         "Handle messages from a client within its thread"
         try:
             with Connection(client_sock) as conn:
+                first_message = True # flag for first message
                 while self.running:
                     try: 
                         message = conn.receive()
-                        # TODO: add message proccesing
-                        logger.debug(f"Recieved from {client_addr}: {message}")
+                        if first_message:
+                            first_message = False
+                            authenticated = self._handshake(conn, message, client_addr)
+                            if not authenticated:
+                                break # client not authenticated
+                        
+                            username = message["username"] # store for cleanup
+
+                        else:
+                            # Check if client is authenticated
+                            if not authenticated:
+                                try:
+                                    conn.send(protocol_error("not authenticated"))
+                                except Exception:
+                                    pass # ignore errors on send
+                                break # client not authenticated
+                            
+                            # TODO: Process message
+                            
 
                     except ConnectionError:
                         logger.info(f"Client {client_addr} disconnected")
@@ -97,6 +115,10 @@ class Server:
             logger.error(f"Error handling client {client_addr}: {e}")
 
         finally:
+            # Remove client from registry
+            if authenticated and username:
+                with self._registry_lock:
+                    self.clients.pop(username, None)
             try:
                 client_sock.close()
             except Exception:
@@ -125,6 +147,7 @@ class Server:
                 logger.warning(f"Thread {thread.name} did not finish in time")
         
         logger.info("Server stopped")
+        
 
     def _validate_username(self, username: str) -> bool:
         """
@@ -156,9 +179,10 @@ class Server:
         # Username is valid
         return True
 
-    def _handshake(self, conn: Connection, message: dict, client_addr: tuple) -> bool:
+
+    def _authenticate_client(self, conn: Connection, message: dict, client_addr: tuple) -> bool:
         """
-        Perform the handshake with a client.
+        Authenticate a client to the server.
 
         Args:
             conn: The connection to the client
@@ -166,7 +190,7 @@ class Server:
             client_addr: The address of the client
 
         Returns:
-            True if the handshake is successful, False otherwise
+            True if the authentication is successful, False otherwise
         """
 
         # Check for username
@@ -208,3 +232,26 @@ class Server:
                     self.clients.pop(username, None)
             logger.error(f"Failed to send welcome to {client_addr}: {e}")
             return False
+    
+
+    def _handshake(self, conn: Connection, message: dict, client_addr: tuple) -> bool:
+        """
+        Perform the handshake with a client.
+
+        Args:
+            conn: The connection to the client
+            message: The hello message from the client
+            client_addr: The address of the client
+        """
+        # Check if message is a hello message
+        if message["type"] != "hello":
+            try:
+                conn.send(protocol_error("expected 'hello' message"))
+            except Exception:
+                pass # ignore errors on send
+                logger.warning(f"Client {client_addr} sent invalid hello message: {message}")
+            return False
+        
+        # Authenticate client
+        return self._authenticate_client(conn, message, client_addr)
+        
