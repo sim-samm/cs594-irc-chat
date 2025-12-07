@@ -4,7 +4,7 @@ import logging
 from typing import Optional, Set, Dict
 from protocol.connection import Connection
 from protocol.messages import protocol_error, name_taken_error, welcome_message
-from protocol.handshake import perform_handshake
+from protocol.handshake import validate_hello_message
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +92,8 @@ class Server:
                         if first_message:
                             first_message = False
                             
-                            # Perform handshake validation (format checks only)
-                            success, username = perform_handshake(conn, message, logger)
+                            # Validate hello message
+                            success, username = validate_hello_message(conn, message, logger)
                             
                             if success and username:
                                 # Atomically check uniqueness and register client

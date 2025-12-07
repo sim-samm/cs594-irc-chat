@@ -3,9 +3,7 @@ import logging
 from typing import Optional
 from protocol.connection import Connection
 from protocol.messages import (
-    welcome_message,
     protocol_error,
-    name_taken_error,
     invalid_name_error
 )
 
@@ -37,13 +35,13 @@ def validate_username(username: str) -> bool:
     return True
 
 
-def perform_handshake(
+def validate_hello_message(
     conn: Connection,
     message: dict,
     logger: logging.Logger
 ) -> tuple[bool, Optional[str]]:
     """
-    Perform the handshake validation with a client.
+    Validate a hello message from a client.
     Validates message format and username format only.
     Uniqueness checking and registration are handled by the server.
 
