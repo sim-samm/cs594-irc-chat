@@ -183,6 +183,8 @@ class Server:
             self._handle_join_room(conn, message, username)
         elif msg_type == "list_rooms":
             self._handle_list_rooms(conn)
+        elif msg_type == "send":
+            self._relay_message(conn, message, username)
         else:
             try:
                 conn.send(protocol_error(f"unknown message type: {msg_type}"))
