@@ -108,6 +108,7 @@ class Server:
         "Handle messages from a client within its thread"
         authenticated = False
         username: Optional[str] = None
+        client_sock.settimeout(1.0)
         try:
             with Connection(client_sock) as conn:
                 first_message = True # flag for first message
@@ -156,22 +157,22 @@ class Server:
                             # Process message
                             self._process_message(conn, message, username)
                             
-                    except ConnectionError: # client disconnected
+                    except ConnectionError as e: # client disconnected
                         if "graceful disconnect" in str(e):
                             logger.info(f"Client {username} requested graceful disconnect")
                         else:
                             logger.info(f"Client {username} disconnected")
                         break
-
+                    except socket.timeout:
+                        logger.warning(f"Client {username} timed out")
+                        break
         except Exception as e:
             logger.error(f"Error handling client {client_addr}: {e}")
 
         finally:
-            # Remove client from registry
+            # Remove client from registry and rooms
             if authenticated and username:
-                with self._registry_lock:
-                    self.clients.pop(username, None)
-                    self._remove_client_from_rooms(username)
+                self._remove_client_from_all_rooms(username)
             try:
                 client_sock.close()
             except Exception:
@@ -264,17 +265,19 @@ class Server:
                 return
             members = list(self.rooms[room])
         
-        for member in members:
-            if exclude and member == exclude:
-                continue # skip excluded member
+        to_send = []
+        with self._registry_lock:
+            for member in members:
+                if exclude and member == exclude:
+                    continue # skip excluded member
+                if member in self.clients:
+                    to_send.append((member, self.clients[member]))
+        
+        for member, conn in to_send:
             try:
-                with self._registry_lock:
-                    if member in self.clients:
-                        member_conn = self.clients[member]
-                        member_conn.send(message)
-                        logger.debug(f"Broadcast message to {member} in room {room}")
+                conn.send(message)
+                logger.debug(f"Broadcast message to {member} in room {room}")
             except BrokenPipeError:
-                # Connection closed during shutdown
                 logger.debug(f"Ignoring broken pipe to {member} during shutdown")
                 continue
             except Exception as e:
@@ -402,13 +405,14 @@ class Server:
             self._broadcast_to_room(room, user_left_message(room, username, remaining_users), exclude=username)
 
 
-    def _remove_client_from_rooms(self, username: str) -> None:
+    def _remove_client_from_all_rooms(self, username: str) -> None:
         """
         Remove a client from all rooms they are in
         
         Args:
             username: The client username
         """
+        # Remove client from rooms
         rooms_affected = []
         with self._room_lock:
             for room, members in self.rooms.items():
@@ -416,8 +420,13 @@ class Server:
                     members.remove(username)
                     rooms_affected.append((room, sorted(list(members))))
         
+        # Broadcast user left message to remaining users in rooms
         for room, remaining_members in rooms_affected:
             self._broadcast_to_room(room, user_left_message(room, username, remaining_members))
+        
+        # Remove client from registry
+        with self._registry_lock:
+            self.clients.pop(username, None)
 
 
     def _handle_quit(self, conn: Connection, username: str) -> None:
@@ -431,22 +440,11 @@ class Server:
         # Send goodbye message
         try:
             conn.send(goodbye_message())
-        except Exception:
+        except Exception as e:
             logger.error(f"Failed to send goodbye message: {e}")
         
-        # Remove client from registry and rooms
-        with self._registry_lock:
-            self.clients.pop(username, None)
-            self._remove_client_from_rooms(username)
-        
-        # Close connection
-        try:
-            conn.close()
-        except Exception:
-            pass # ignore errors on close
-
-        # Raise connection error to break out of client thread
-        raise ConnectionError("Client requested graceful disconnect")
+        # Raise connection error to break out of client thread to close connection
+        raise ConnectionError("graceful disconnect")
 
 
     def stop(self) -> None:
