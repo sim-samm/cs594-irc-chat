@@ -39,8 +39,6 @@ This design choice prioritizes:
 
 ### Technical Requirements
 - Thread-safe server implementation with proper synchronization
-- Keepalive mechanism (ping/pong) for connection liveness
-- Connection timeout detection (15-second timeout)
 - Atomic operations for state management
 - Broadcast notifications for room membership changes
 
@@ -81,7 +79,6 @@ This is an educational project for CS594 (Networking). The documentation phase i
 - **Message Framing**: Newline-delimited JSON - each message is a complete JSON object followed by `\n`
 - **Validation**: Usernames and room names should be 1-30 characters, alphanumeric with underscores/hyphens. These limits are design choices that balance security, database compatibility, and user experience, and may be adjusted based on application needs.
 - **Message Limits**: Messages should be limited to 2000 characters to prevent resource exhaustion. This limit may be adjusted based on expected usage patterns and resource constraints.
-- **Keepalive**: Clients should send ping every 6 seconds; 16-second timeout for connection loss detection. These intervals are optimized for testing and development, enabling rapid disconnect detection. Production deployments may use longer intervals to reduce network overhead.
 
 ## References
 

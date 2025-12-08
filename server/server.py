@@ -419,6 +419,8 @@ class Server:
                 if username in members:
                     members.remove(username)
                     rooms_affected.append((room, sorted(list(members))))
+                if len(members) == 0: # clean up empty rooms
+                    self.rooms.pop(room)
         
         # Broadcast user left message to remaining users in rooms
         for room, remaining_members in rooms_affected:
