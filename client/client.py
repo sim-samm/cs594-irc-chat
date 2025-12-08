@@ -19,6 +19,7 @@ class Client:
         """
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM) # the socket
         self.sock.connect((host, port)) # connect to server
+        self.sock.settimeout(0.5)  # Add timeout to prevent blocking indefinitely
         self.conn = Connection(self.sock) # the connection for messaging
 
     def send(self, message: Dict[str, Any]) -> None:

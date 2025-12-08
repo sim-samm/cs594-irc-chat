@@ -108,7 +108,7 @@ class Server:
         "Handle messages from a client within its thread"
         authenticated = False
         username: Optional[str] = None
-        client_sock.settimeout(6.0)
+        client_sock.settimeout(1.0)
         try:
             with Connection(client_sock) as conn:
                 first_message = True # flag for first message
@@ -412,15 +412,18 @@ class Server:
         Args:
             username: The client username
         """
-        # Remove client from rooms
+        # Remove client from rooms and clean up empty rooms
         rooms_affected = []
+        rooms_to_remove = []
         with self._room_lock:
             for room, members in self.rooms.items():
                 if username in members:
                     members.remove(username)
                     rooms_affected.append((room, sorted(list(members))))
-                if len(members) == 0: # clean up empty rooms
-                    self.rooms.pop(room)
+                if len(members) == 0: 
+                    rooms_to_remove.append(room)
+            for room in rooms_to_remove:
+                self.rooms.pop(room, None)
         
         # Broadcast user left message to remaining users in rooms
         for room, remaining_members in rooms_affected:
