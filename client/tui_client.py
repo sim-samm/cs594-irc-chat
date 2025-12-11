@@ -6,6 +6,7 @@ Simple numbered menu interface for IRC chat operations
 import sys
 import threading
 import subprocess
+import queue
 from pathlib import Path
 from typing import Optional
 
@@ -190,6 +191,9 @@ class TUIClient:
         print("Type messages to send. Type '/exit' or '/leave' to return to menu.")
         print("-"*50)
         
+        # Message queue for thread-safe communication
+        message_queue = queue.Queue()
+        
         def poll_messages():
             """Background thread to poll for incoming messages"""
             while self.running and self.connected and self.current_room:
@@ -197,21 +201,7 @@ class TUIClient:
                     if self.client:
                         messages = self.client.collect_messages(idle_time=0.5)
                         for msg in messages:
-                            msg_type = msg.get("type", "")
-                            if msg_type == "message":
-                                from_user = msg.get("from", "")
-                                message = msg.get("message", "")
-                                print(f"\n[{from_user}]: {message}")
-                            elif msg_type == "user_joined":
-                                username = msg.get("username", "")
-                                print(f"\n→ {username} joined")
-                            elif msg_type == "user_left":
-                                username = msg.get("username", "")
-                                print(f"\n← {username} left")
-                            elif msg_type == "error":
-                                code = msg.get("code", "")
-                                message = msg.get("message", "")
-                                print(f"\n✗ Error ({code}): {message}")
+                            message_queue.put(msg)
                 except Exception:
                     break
         
@@ -222,6 +212,28 @@ class TUIClient:
         # Main input loop
         try:
             while self.running and self.connected and self.current_room:
+                # Display any queued messages before showing prompt
+                try:
+                    while True:
+                        msg = message_queue.get_nowait()
+                        msg_type = msg.get("type", "")
+                        if msg_type == "message":
+                            from_user = msg.get("from", "")
+                            message = msg.get("message", "")
+                            print(f"[{from_user}]: {message}")
+                        elif msg_type == "user_joined":
+                            username = msg.get("username", "")
+                            print(f"→ {username} joined")
+                        elif msg_type == "user_left":
+                            username = msg.get("username", "")
+                            print(f"← {username} left")
+                        elif msg_type == "error":
+                            code = msg.get("code", "")
+                            message = msg.get("message", "")
+                            print(f"✗ Error ({code}): {message}")
+                except queue.Empty:
+                    pass
+                
                 try:
                     user_input = input(f"[{self.current_room}] > ").strip()
                     
