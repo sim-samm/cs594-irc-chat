@@ -254,6 +254,13 @@ class TUIClient:
         message_queue = queue.Queue()
         # Event to signal polling thread to stop
         stop_polling = threading.Event()
+        # Clear any old messages from the queue (from previous chat sessions or other rooms)
+        # by draining the queue
+        try:
+            while True:
+                message_queue.get_nowait()
+        except queue.Empty:
+            pass
         
         def poll_messages():
             """Background thread to poll for incoming messages"""
@@ -285,26 +292,43 @@ class TUIClient:
                         continue
                     
                     msg_type = msg.get("type", "")
+                    # Get current room (may have changed if user switched, but they'd need to exit chat first)
+                    current_room = self.current_room
+                    if not current_room:
+                        break  # No longer in a room
+                    
                     if msg_type == "message":
+                        # Only display messages for the current chat room
+                        msg_room = msg.get("room", "")
+                        if msg_room != current_room:
+                            continue  # Skip messages from other rooms
                         from_user = msg.get("from", "")
                         message = msg.get("message", "")
                         # Skip echo of our own messages (already displayed)
                         if from_user != self.username:
                             print(f"\n[{from_user}]: {message}")
-                            print(f"[{self.current_room}] > ", end='', flush=True)
+                            print(f"[{current_room}] > ", end='', flush=True)
                     elif msg_type == "user_joined":
+                        # Only display join events for the current chat room
+                        msg_room = msg.get("room", "")
+                        if msg_room != current_room:
+                            continue
                         username = msg.get("username", "")
                         print(f"\n→ {username} joined")
-                        print(f"[{self.current_room}] > ", end='', flush=True)
+                        print(f"[{current_room}] > ", end='', flush=True)
                     elif msg_type == "user_left":
+                        # Only display leave events for the current chat room
+                        msg_room = msg.get("room", "")
+                        if msg_room != current_room:
+                            continue
                         username = msg.get("username", "")
                         print(f"\n← {username} left")
-                        print(f"[{self.current_room}] > ", end='', flush=True)
+                        print(f"[{current_room}] > ", end='', flush=True)
                     elif msg_type == "error":
                         code = msg.get("code", "")
                         message = msg.get("message", "")
                         print(f"\n✗ Error ({code}): {message}")
-                        print(f"[{self.current_room}] > ", end='', flush=True)
+                        print(f"[{current_room}] > ", end='', flush=True)
                     elif msg_type == "connection_lost":
                         print("\n⚠ Connection lost during chat.")
                         self._handle_disconnection()
@@ -348,30 +372,6 @@ class TUIClient:
                         
                 except (EOFError, KeyboardInterrupt):
                     break
-                    
-                    if not user_input:
-                        continue
-                    
-                    if user_input in ("/exit", "/leave"):
-                        break
-                    
-                    # Display message immediately
-                    print(f"[You]: {user_input}")
-                    
-                    # Send message
-                    try:
-                        self.client.send({
-                            "type": "send",
-                            "room": self.current_room,
-                            "message": user_input
-                        })
-                    except (ConnectionError, OSError, socket.error) as e:
-                        print(f"✗ Connection error: {e}")
-                        self._handle_disconnection()
-                        break
-                    except Exception as e:
-                        print(f"✗ Error sending message: {e}")
-                        break
                         
                 except (EOFError, KeyboardInterrupt):
                     break
