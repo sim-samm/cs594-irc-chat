@@ -8,6 +8,7 @@ import threading
 import subprocess
 import queue
 import time
+import socket
 from pathlib import Path
 from typing import Optional
 
@@ -27,8 +28,49 @@ class TUIClient:
         self.connected = False
         self.running = True
     
+    def _check_connection(self) -> bool:
+        """Check if connection is still alive by checking socket state"""
+        if not self.connected or not self.client:
+            return False
+        
+        try:
+            # Check if socket is still valid by trying to get peer address
+            # This will raise an error if socket is closed
+            self.client.sock.getpeername()
+            
+            # Also check if connection object is marked as closed
+            if hasattr(self.client.conn, '_closed') and self.client.conn._closed:
+                self._handle_disconnection()
+                return False
+            
+            return True
+        except (OSError, ConnectionError, AttributeError):
+            # Socket is closed or invalid
+            self._handle_disconnection()
+            return False
+        except Exception:
+            # Other errors - assume connection is bad
+            self._handle_disconnection()
+            return False
+    
+    def _handle_disconnection(self):
+        """Handle disconnection by cleaning up state"""
+        self.connected = False
+        self.current_room = None
+        if self.client:
+            try:
+                self.client.close()
+            except Exception:
+                pass
+            self.client = None
+        print("\n⚠ Connection lost. Please reconnect.")
+    
     def _print_menu(self):
         """Display the main menu"""
+        # Check connection status before displaying menu
+        if self.connected:
+            self._check_connection()
+        
         print("\n" + "="*50)
         print("IRC Chat Client")
         print("="*50)
@@ -99,9 +141,13 @@ class TUIClient:
     
     def _connect(self):
         """Menu option 1: Connect and authenticate"""
+        # Check if already connected and connection is still alive
         if self.connected:
-            print("Already connected!")
-            return
+            if self._check_connection():
+                print("Already connected!")
+                return
+            # Connection is dead, allow reconnection
+            self._handle_disconnection()
         
         username = input("Enter username: ").strip()
         if not username:
@@ -124,15 +170,18 @@ class TUIClient:
             self.username = username
             self.connected = True
             self._display_response(messages)
-        except Exception as e:
+        except (ConnectionError, OSError, socket.error) as e:
             print(f"✗ Connection error: {e}")
+            self._handle_disconnection()
+        except Exception as e:
+            print(f"✗ Error: {e}")
             if self.client:
                 self.client.close()
                 self.client = None
     
     def _join_room(self):
         """Menu option 2: Join a room"""
-        if not self.connected:
+        if not self.connected or not self._check_connection():
             print("Not connected! Connect first (option 1)")
             return
         
@@ -145,12 +194,15 @@ class TUIClient:
             self.client.send({"type": "join", "room": room})
             messages = self.client.collect_messages()
             self._display_response(messages)
+        except (ConnectionError, OSError, socket.error) as e:
+            print(f"✗ Connection error: {e}")
+            self._handle_disconnection()
         except Exception as e:
             print(f"✗ Error: {e}")
     
     def _list_rooms(self):
         """Menu option 3: List all rooms"""
-        if not self.connected:
+        if not self.connected or not self._check_connection():
             print("Not connected! Connect first (option 1)")
             return
         
@@ -158,12 +210,15 @@ class TUIClient:
             self.client.send({"type": "list_rooms"})
             messages = self.client.collect_messages()
             self._display_response(messages)
+        except (ConnectionError, OSError, socket.error) as e:
+            print(f"✗ Connection error: {e}")
+            self._handle_disconnection()
         except Exception as e:
             print(f"✗ Error: {e}")
     
     def _list_users(self):
         """Menu option 4: List users in current room"""
-        if not self.connected:
+        if not self.connected or not self._check_connection():
             print("Not connected! Connect first (option 1)")
             return
         
@@ -175,12 +230,15 @@ class TUIClient:
             self.client.send({"type": "list_users", "room": self.current_room})
             messages = self.client.collect_messages()
             self._display_response(messages)
+        except (ConnectionError, OSError, socket.error) as e:
+            print(f"✗ Connection error: {e}")
+            self._handle_disconnection()
         except Exception as e:
             print(f"✗ Error: {e}")
     
     def _chat_mode(self):
         """Menu option 5: Enter interactive chat mode"""
-        if not self.connected:
+        if not self.connected or not self._check_connection():
             print("Not connected! Connect first (option 1)")
             return
         
@@ -205,6 +263,10 @@ class TUIClient:
                         messages = self.client.collect_messages(idle_time=0.5)
                         for msg in messages:
                             message_queue.put(msg)
+                except (ConnectionError, OSError, socket.error):
+                    # Connection lost, signal disconnection
+                    message_queue.put({"type": "connection_lost"})
+                    break
                 except Exception:
                     break
         
@@ -236,6 +298,10 @@ class TUIClient:
                             code = msg.get("code", "")
                             message = msg.get("message", "")
                             print(f"✗ Error ({code}): {message}")
+                        elif msg_type == "connection_lost":
+                            print("\n⚠ Connection lost during chat.")
+                            self._handle_disconnection()
+                            break
                 except queue.Empty:
                     pass
                 
@@ -258,6 +324,10 @@ class TUIClient:
                             "room": self.current_room,
                             "message": user_input
                         })
+                    except (ConnectionError, OSError, socket.error) as e:
+                        print(f"✗ Connection error: {e}")
+                        self._handle_disconnection()
+                        break
                     except Exception as e:
                         print(f"✗ Error sending message: {e}")
                         break
@@ -276,7 +346,7 @@ class TUIClient:
     
     def _leave_room(self):
         """Menu option 6: Leave current room"""
-        if not self.connected:
+        if not self.connected or not self._check_connection():
             print("Not connected! Connect first (option 1)")
             return
         
@@ -288,6 +358,9 @@ class TUIClient:
             self.client.send({"type": "leave", "room": self.current_room})
             messages = self.client.collect_messages()
             self._display_response(messages)
+        except (ConnectionError, OSError, socket.error) as e:
+            print(f"✗ Connection error: {e}")
+            self._handle_disconnection()
         except Exception as e:
             print(f"✗ Error: {e}")
     
