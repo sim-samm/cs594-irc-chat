@@ -274,39 +274,80 @@ class TUIClient:
         poll_thread = threading.Thread(target=poll_messages, daemon=True)
         poll_thread.start()
         
+        def display_messages():
+            """Background thread to continuously display incoming messages"""
+            while not stop_polling.is_set() and self.running and self.connected:
+                try:
+                    # Wait for message with timeout to allow checking stop_polling
+                    try:
+                        msg = message_queue.get(timeout=0.1)
+                    except queue.Empty:
+                        continue
+                    
+                    msg_type = msg.get("type", "")
+                    if msg_type == "message":
+                        from_user = msg.get("from", "")
+                        message = msg.get("message", "")
+                        # Skip echo of our own messages (already displayed)
+                        if from_user != self.username:
+                            print(f"\n[{from_user}]: {message}")
+                            print(f"[{self.current_room}] > ", end='', flush=True)
+                    elif msg_type == "user_joined":
+                        username = msg.get("username", "")
+                        print(f"\n→ {username} joined")
+                        print(f"[{self.current_room}] > ", end='', flush=True)
+                    elif msg_type == "user_left":
+                        username = msg.get("username", "")
+                        print(f"\n← {username} left")
+                        print(f"[{self.current_room}] > ", end='', flush=True)
+                    elif msg_type == "error":
+                        code = msg.get("code", "")
+                        message = msg.get("message", "")
+                        print(f"\n✗ Error ({code}): {message}")
+                        print(f"[{self.current_room}] > ", end='', flush=True)
+                    elif msg_type == "connection_lost":
+                        print("\n⚠ Connection lost during chat.")
+                        self._handle_disconnection()
+                        break
+                except Exception:
+                    break
+        
+        # Start message display thread
+        display_thread = threading.Thread(target=display_messages, daemon=True)
+        display_thread.start()
+        
         # Main input loop
         try:
             while self.running and self.connected and self.current_room:
-                # Display any queued messages before showing prompt
-                try:
-                    while True:
-                        msg = message_queue.get_nowait()
-                        msg_type = msg.get("type", "")
-                        if msg_type == "message":
-                            from_user = msg.get("from", "")
-                            message = msg.get("message", "")
-                            # Skip echo of our own messages (already displayed)
-                            if from_user != self.username:
-                                print(f"[{from_user}]: {message}")
-                        elif msg_type == "user_joined":
-                            username = msg.get("username", "")
-                            print(f"→ {username} joined")
-                        elif msg_type == "user_left":
-                            username = msg.get("username", "")
-                            print(f"← {username} left")
-                        elif msg_type == "error":
-                            code = msg.get("code", "")
-                            message = msg.get("message", "")
-                            print(f"✗ Error ({code}): {message}")
-                        elif msg_type == "connection_lost":
-                            print("\n⚠ Connection lost during chat.")
-                            self._handle_disconnection()
-                            break
-                except queue.Empty:
-                    pass
-                
                 try:
                     user_input = input(f"[{self.current_room}] > ").strip()
+                    
+                    if not user_input:
+                        continue
+                    
+                    if user_input in ("/exit", "/leave"):
+                        break
+                    
+                    # Display message immediately
+                    print(f"[You]: {user_input}")
+                    
+                    # Send message
+                    try:
+                        self.client.send({
+                            "type": "send",
+                            "room": self.current_room,
+                            "message": user_input
+                        })
+                    except (ConnectionError, OSError, socket.error) as e:
+                        print(f"✗ Connection error: {e}")
+                        self._handle_disconnection()
+                        break
+                    except Exception as e:
+                        print(f"✗ Error sending message: {e}")
+                        break
+                        
+                except (EOFError, KeyboardInterrupt):
+                    break
                     
                     if not user_input:
                         continue
