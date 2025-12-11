@@ -61,8 +61,7 @@ class Client:
             try:
                 messages.append(self.receive())
             except (socket.timeout, OSError):
-                # Timeout or socket error (timeout from file.readline raises OSError)
-                break # no more messages available
+                continue # no messages now
             except ConnectionError:
                 break # connection closed
         
