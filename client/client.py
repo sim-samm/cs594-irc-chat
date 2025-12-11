@@ -60,7 +60,8 @@ class Client:
         while (time.time() - start_time) < timeout:
             try:
                 messages.append(self.receive())
-            except socket.timeout:
+            except (socket.timeout, OSError):
+                # Timeout or socket error (timeout from file.readline raises OSError)
                 break # no more messages available
             except ConnectionError:
                 break # connection closed
