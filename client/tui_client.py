@@ -7,6 +7,7 @@ import sys
 import threading
 import subprocess
 import queue
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -193,10 +194,12 @@ class TUIClient:
         
         # Message queue for thread-safe communication
         message_queue = queue.Queue()
+        # Event to signal polling thread to stop
+        stop_polling = threading.Event()
         
         def poll_messages():
             """Background thread to poll for incoming messages"""
-            while self.running and self.connected and self.current_room:
+            while not stop_polling.is_set() and self.running and self.connected:
                 try:
                     if self.client:
                         messages = self.client.collect_messages(idle_time=0.5)
@@ -258,6 +261,11 @@ class TUIClient:
                     break
         except Exception as e:
             print(f"✗ Error in chat mode: {e}")
+        finally:
+            # Signal polling thread to stop
+            stop_polling.set()
+            # Give thread a moment to finish
+            time.sleep(0.1)
         
         print("\n--- Exited chat mode ---")
     
