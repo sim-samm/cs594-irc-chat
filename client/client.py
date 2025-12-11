@@ -51,19 +51,20 @@ class Client:
         Returns:
             A list of messages received
         """
-        # Save original timeout
-        original_timeout = self.sock.gettimeout()
-        self.sock.settimeout(timeout)
+        original_timeout = self.sock.gettimeout() # save original timeout
+        self.sock.settimeout(0.1) # short timout per receive
 
         # Collect messages
         messages = []
-        start_time = time.time()
-        while time.time() - start_time < timeout:
+        start_time = time.time() 
+        while (time.time() - start_time) < timeout:
             try:
                 messages.append(self.receive())
+            except socket.timeout:
+                break # no more messages available
             except ConnectionError:
-                break
-
+                break # connection closed
+        
         # Restore original timeout
         self.sock.settimeout(original_timeout)
         return messages
