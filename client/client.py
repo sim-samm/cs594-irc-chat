@@ -11,7 +11,6 @@ class Client:
     - Port: 54321 for TCP sending and receiving
     - Message Format: JSON
     """
-
     def __init__(self, host: str = 'localhost', port: int = 54321):
         """
         Args:
