@@ -1,5 +1,6 @@
 import socket
-from typing import Dict, Any, Optional
+import time
+from typing import Dict, Any, Optional, List
 from protocol.connection import Connection
 
 class Client:
@@ -39,6 +40,33 @@ class Client:
             The JSON message received
         """
         return self.conn.receive()
+    
+    def collect_messages(self, timeout: float = 1.0) -> List[Dict[str, Any]]:
+        """
+        Collects messages from the server.
+
+        Args:
+            timeout: The timeout in seconds
+
+        Returns:
+            A list of messages received
+        """
+        # Save original timeout
+        original_timeout = self.sock.gettimeout()
+        self.sock.settimeout(timeout)
+
+        # Collect messages
+        messages = []
+        start_time = time.time()
+        while time.time() - start_time < timeout:
+            try:
+                messages.append(self.receive())
+            except ConnectionError:
+                break
+
+        # Restore original timeout
+        self.sock.settimeout(original_timeout)
+        return messages
 
     def close(self) -> None:
         """
