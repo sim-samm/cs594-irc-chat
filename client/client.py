@@ -44,29 +44,22 @@ class Client:
     def collect_messages(self, timeout: float = 1.0) -> List[Dict[str, Any]]:
         """
         Collects messages from the server.
-
+        
         Args:
-            timeout: The timeout in seconds
-
+            timeout: Maximum time to wait for messages (seconds)
+        
         Returns:
             A list of messages received
         """
-        original_timeout = self.sock.gettimeout() # save original timeout
-        self.sock.settimeout(0.1) # short timout per receive
-
-        # Collect messages
         messages = []
-        start_time = time.time() 
+        start_time = time.time()
         while (time.time() - start_time) < timeout:
             try:
                 messages.append(self.receive())
             except (socket.timeout, OSError):
-                continue # no messages now
+                continue # no messages now, try again
             except ConnectionError:
                 break # connection closed
-        
-        # Restore original timeout
-        self.sock.settimeout(original_timeout)
         return messages
 
     def close(self) -> None:
