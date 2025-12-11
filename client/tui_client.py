@@ -223,7 +223,9 @@ class TUIClient:
                         if msg_type == "message":
                             from_user = msg.get("from", "")
                             message = msg.get("message", "")
-                            print(f"[{from_user}]: {message}")
+                            # Skip echo of our own messages (already displayed)
+                            if from_user != self.username:
+                                print(f"[{from_user}]: {message}")
                         elif msg_type == "user_joined":
                             username = msg.get("username", "")
                             print(f"→ {username} joined")
@@ -245,6 +247,9 @@ class TUIClient:
                     
                     if user_input in ("/exit", "/leave"):
                         break
+                    
+                    # Display message immediately
+                    print(f"[You]: {user_input}")
                     
                     # Send message
                     try:
