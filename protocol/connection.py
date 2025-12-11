@@ -17,10 +17,9 @@ class Connection:
         Args:
             sock: The connected socket
         """
-        self.sock = sock # the connected socket
-        self.file = sock.makefile(mode="r", encoding="utf-8") # buffer for reuse
-        self._closed = False # flag to manage buffer
-
+        self.sock = sock  # the connected socket
+        self.buffer = b''  # byte buffer for partial reads across receives
+        self._closed = False  # flag to manage state
 
     def send(self, message: Dict[str, Any]) -> None:
         """
@@ -34,14 +33,12 @@ class Connection:
         """
         if self._closed:
             raise ConnectionError("Unable to send on closed connection")
-
-        # Serilize JSON and add newline
+        # Serialize JSON and add newline
         message_string = json.dumps(message) + "\n"
-        # Econde message as UTF-8
+        # Encode message as UTF-8
         encoded_message = message_string.encode("utf-8")
         # Send message over socket
         self.sock.sendall(encoded_message)
-
 
     def receive(self) -> Dict[str, Any]:
         """
@@ -52,35 +49,37 @@ class Connection:
 
         Raises:
             ConnectionError: When connection is closed
+            socket.timeout: If no data arrives within socket timeout
         """
         if self._closed:
-            raise ConnectionError("Unable to recieve on closed connection")
-
-        # Decode message
-        message_string = self.file.readline()
-        if not message_string:
-            raise ConnectionError("Connection closed by peer")
-        # Parse and strip newline
-        return json.loads(message_string.strip())
-
+            raise ConnectionError("Unable to receive on closed connection")
+        
+        while True:
+            # Check if we already have a full line in buffer
+            if b'\n' in self.buffer:
+                line, self.buffer = self.buffer.split(b'\n', 1)
+                return json.loads(line.decode("utf-8"))
+            
+            # Recv more data
+            data = self.sock.recv(4096)  # Raises socket.timeout if set
+            
+            if not data:
+                # EOF: if buffer has partial, error; else closed
+                if self.buffer:
+                    raise ValueError("Incomplete message received")
+                raise ConnectionError("Connection closed by peer")
+            
+            self.buffer += data
 
     def close(self) -> None:
-        """Closes the file buffer."""
-        if not self._closed: # Updated closed variable
-            self._closed = True
-            try:
-                self.file.close() # close file
-            except Exception:
-                pass # errors don't matter during close
-
+        """Marks the connection as closed."""
+        self._closed = True
 
     def __enter__(self):
         """Context manager support for 'with' pattern"""
         return self
 
-
     def __exit__(self, *args):
         """Context manager support for cleanup"""
-        # If needed, parse args for exception handling 
         self.close()
         return False

@@ -108,7 +108,7 @@ class Server:
         "Handle messages from a client within its thread"
         authenticated = False
         username: Optional[str] = None
-        client_sock.settimeout(6.0)
+        client_sock.settimeout(30.0)
         try:
             with Connection(client_sock) as conn:
                 first_message = True # flag for first message

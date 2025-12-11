@@ -41,31 +41,33 @@ class Client:
         """
         return self.conn.receive()
     
-    def collect_messages(self, timeout: float = 1.0) -> List[Dict[str, Any]]:
+    def collect_messages(self, idle_time: float = 2.0) -> List[Dict[str, Any]]:
         """
-        Collects messages from the server.
-
+        Collects messages from the server until no new messages arrive for the idle time.
+        
         Args:
-            timeout: The timeout in seconds
-
+            timeout: Maximum time to wait for messages (seconds)
+        
         Returns:
             A list of messages received
         """
-        # Save original timeout
         original_timeout = self.sock.gettimeout()
-        self.sock.settimeout(timeout)
-
-        # Collect messages
+        self.sock.settimeout(idle_time)
         messages = []
-        start_time = time.time()
-        while time.time() - start_time < timeout:
-            try:
-                messages.append(self.receive())
-            except ConnectionError:
-                break
-
-        # Restore original timeout
-        self.sock.settimeout(original_timeout)
+        try:
+            while True:
+                try:
+                    messages.append(self.receive())
+                except socket.timeout:
+                    break # no data for idle time, assume batch is done
+                except ConnectionError:
+                    break # connection closed
+                except OSError as e:
+                    if e.errno in (10035, 11): # common blocking errnos
+                        break
+                    raise # other errors bubble up
+        finally:
+            self.sock.settimeout(original_timeout)
         return messages
 
     def close(self) -> None:
