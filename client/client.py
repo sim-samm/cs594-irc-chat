@@ -11,33 +11,6 @@ class Client:
     - Port: 54321 for TCP sending and receiving
     - Message Format: JSON
     """
-
-    @staticmethod
-    def _configure_keep_alive(sock: socket.socket) -> None:
-        """
-        Configure TCP keep-alive on a socket to prevent connection timeouts.
-        
-        Args:
-            sock: The socket to configure
-        """
-        # Enable TCP keep-alive
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-        
-        # Configure keep-alive platform-specific settings
-        try:
-            # Linux/Unix settings
-            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 20)  # Start keep-alive after 20s idle
-            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 5)  # Send keep-alive every 5s
-            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)     # Max 3 probes before giving up
-        except (AttributeError, OSError):
-            # macOS or system without these options
-            try:
-                # macOS uses TCP_KEEPALIVE instead
-                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPALIVE, 20)
-            except (AttributeError, OSError):
-                # keep-alive enabled but using system defaults
-                pass
-
     def __init__(self, host: str = 'localhost', port: int = 54321):
         """
         Args:
@@ -45,7 +18,6 @@ class Client:
             port: The server port
         """
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM) # the socket
-        self._configure_keep_alive(self.sock)
         self.sock.connect((host, port)) # connect to server
         self.sock.settimeout(0.5)  # timeout to prevent blocking
         self.conn = Connection(self.sock) # the connection for messaging
