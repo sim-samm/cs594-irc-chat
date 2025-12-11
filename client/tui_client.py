@@ -8,6 +8,10 @@ import threading
 import subprocess
 from pathlib import Path
 from typing import Optional
+
+# Add project root to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from client.client import Client
 
 
@@ -266,9 +270,9 @@ class TUIClient:
         """Menu option 7: Run demo scripts"""
         demo_dir = Path(__file__).parent.parent / "demos"
         demos = [
-            "basic_operations.py",
-            "multi_user_chat.py",
-            "multi_room.py"
+            "demo_basic_operations.py",
+            "demo_multi_user_chat.py",
+            "demo_multi_room.py"
         ]
         
         print("\nAvailable demos:")
