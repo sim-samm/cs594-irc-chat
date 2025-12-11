@@ -4,7 +4,7 @@ Internet Relay Chat (IRC) client-server implementation for CS594 networking clas
 
 ## Overview
 
-This project implements a simplified IRC-style chat system that enables multiple clients to communicate through a central server. The system supports room-based group messaging, private messaging between users, and concurrent multi-client connections.
+This project implements a simplified IRC-style chat system that enables multiple clients to communicate through a central server. The system supports room-based group messaging and concurrent multi-client connections.
 
 ## Protocol Design
 
@@ -32,7 +32,6 @@ This design choice prioritizes:
 - Send messages to rooms
 - Join multiple rooms simultaneously
 - Send distinct messages to multiple rooms
-- Private messaging between users
 - Graceful client disconnect
 - Server disconnect handling
 - Graceful crash handling (client and server)
@@ -71,7 +70,7 @@ This design choice prioritizes:
 This is an educational project for CS594 (Networking). The documentation phase includes:
 - Requirements analysis
 - Protocol specification (RFC-style)
-- Implementation (in progress)
+- Implementation (complete)
 
 ## Technical Notes
 
