@@ -41,7 +41,7 @@ class Client:
         """
         return self.conn.receive()
     
-    def collect_messages(self, timeout: float = 1.0) -> List[Dict[str, Any]]:
+    def collect_messages(self, timeout: float = 2.0) -> List[Dict[str, Any]]:
         """
         Collects messages from the server.
         
