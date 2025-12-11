@@ -2,6 +2,10 @@
 Demo: Basic single-client operations
 Demonstrates: connect, create room (via join), list rooms, list users, send message, leave room, disconnect
 """
+# import sys
+# from pathlib import Path
+# sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from client.client import Client
 
 print("=== Basic Operations Demo ===")

@@ -2,6 +2,10 @@
 Demo: Multi-room functionality
 Demonstrates: single client joining multiple rooms, sending distinct messages to each room
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from client.client import Client
 
 print("=== Multi-Room Demo ===")

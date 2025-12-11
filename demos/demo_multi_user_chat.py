@@ -2,6 +2,10 @@
 Demo: Multi-user chat in shared room
 Demonstrates: multiple clients connecting, joining same room, exchanging messages
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 from client.client import Client
 
 print("=== Multi-User Chat Demo ===")
