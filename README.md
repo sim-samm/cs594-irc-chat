@@ -1,6 +1,10 @@
 # CS594 IRC Chat System
 
-Internet Relay Chat (IRC) client-server implementation for CS594 networking class project.
+A chat server and client that speak a protocol I designed myself.
+
+The fun part of this project was inventing the protocol: deciding how messages are framed, what a handshake looks like, and how rooms, joins, leaves and relays are expressed. I wrote it up as an RFC-style spec, then built the multi-threaded server and the client to match it.
+
+Built for CS 594 (Internetworking Protocols) at Portland State, Fall 2025. Solo project, developed through feature branches and pull requests.
 
 ## Overview
 
