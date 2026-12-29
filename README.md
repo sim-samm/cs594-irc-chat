@@ -45,6 +45,26 @@ This design choice prioritizes:
 - Atomic operations for state management
 - Broadcast notifications for room membership changes
 
+## Try it
+
+Needs Python 3.10+ and nothing else (standard library only).
+
+```bash
+git clone https://github.com/sim-samm/cs594-irc-chat.git
+cd cs594-irc-chat
+python3 run_server.py              # terminal 1: server on localhost:54321
+python3 client/tui_client.py       # terminal 2: chat client
+python3 client/tui_client.py       # terminal 3: a second user
+```
+
+In each client pick **1** to connect with a username, **2** to join a room (same name in both), then **5** to chat. Type `/exit` to go back to the menu and **8** to quit.
+
+Prefer to watch? With the server running, try a scripted demo (each takes ~20 seconds):
+
+```bash
+python3 demos/demo_multi_user_chat.py
+```
+
 ## Quick Start
 
 ### Protocol Basics
