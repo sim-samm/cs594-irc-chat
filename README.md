@@ -59,7 +59,7 @@ python3 client/tui_client.py       # terminal 3: a second user
 
 In each client pick **1** to connect with a username, **2** to join a room (same name in both), then **5** to chat. Type `/exit` to go back to the menu and **8** to quit.
 
-Prefer to watch? With the server running, try a scripted demo (each takes ~20 seconds):
+Prefer to watch? With the server running, try a scripted demo (each takes under a minute):
 
 ```bash
 python3 demos/demo_multi_user_chat.py
